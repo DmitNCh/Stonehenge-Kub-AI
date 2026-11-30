@@ -3,34 +3,39 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>СТОУНХЕНДЖ — КУБ-ИИ</title>
+<title>СТОУНХЕНДЖ — КУБ-ИИ (© Чиркин Д.Н.)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: #05080b; color: #00ff9c; font-family: monospace; display: flex; flex-direction: column; height: 100dvh; padding: 6px; }
-  #hud { background: #0c141c; border: 1px solid #1d3b52; padding: 6px; font-size: 11px; color: #7ad7f0; border-radius: 4px; margin-bottom: 5px; }
+  #cr { background: #08131c; border: 1px solid #1f4762; color: #ffd166; font-size: 10px; text-align: center; padding: 3px; border-radius: 3px; margin-bottom: 4px; }
+  #hud { background: #0c141c; border: 1px solid #1d3b52; padding: 6px; font-size: 11px; color: #7ad7f0; border-radius: 4px; margin-bottom: 5px; white-space: pre-line; line-height: 1.3; }
   #vis { display: flex; gap: 6px; justify-content: center; margin-bottom: 5px; }
   canvas { background: #030507; border: 1px solid #1a3346; border-radius: 4px; width: 49%; max-width: 220px; aspect-ratio: 1/1; }
-  #term { flex: 1; background: #030507; border: 1px solid #172a38; padding: 6px; overflow-y: auto; white-space: pre-wrap; font-size: 12px; line-height: 1.35; }
+  #term { flex: 1; background: #030507; border: 1px solid #172a38; padding: 6px; overflow-y: auto; white-space: pre-wrap; font-size: 11.5px; line-height: 1.35; }
   #btns { display: flex; gap: 4px; margin: 5px 0; flex-wrap: wrap; }
-  button { background: #102433; color: #00ff9c; border: 1px solid #244f6e; padding: 6px 8px; font-family: monospace; font-size: 11px; border-radius: 3px; cursor: pointer; }
+  button { background: #102433; color: #00ff9c; border: 1px solid #244f6e; padding: 6px 7px; font-family: monospace; font-size: 10.5px; border-radius: 3px; cursor: pointer; }
+  button.gold { color: #ffd166; border-color: #6e5a24; background: #1f1b0d; }
   #bar { display: flex; gap: 5px; }
   #inp { flex: 1; background: #0a1117; color: #fff; border: 1px solid #244f6e; padding: 7px; font-family: monospace; font-size: 13px; }
 </style>
 </head>
 <body>
-  <div id="hud">Инициализация контура СТОУНХЕНДЖ — КУБ-ИИ...</div>
+  <div id="cr">© 2026 Чиркин Дмитрий Николаевич | СТОУНХЕНДЖ — КУБ-ИИ</div>
+  <div id="hud">Инициализация эталонного контура...</div>
   <div id="vis">
     <canvas id="ringCanvas" width="220" height="220"></canvas>
     <canvas id="cubeCanvas" width="220" height="220"></canvas>
   </div>
-  <div id="term">Запуск мегалитического контура СТОУНХЕНДЖ — КУБ-ИИ (© 2026 Чиркин Д.Н.)...</div>
+  <div id="term">СТОУНХЕНДЖ — КУБ-ИИ v1.3 | Автор: Чиркин Дмитрий Николаевич.</div>
   <div id="btns">
-    <button onclick="runCmd('ВИТОК')">ВИТОК (1)</button>
-    <button onclick="runCmd('СПИРАЛЬ')">СПИРАЛЬ (10)</button>
+    <button onclick="runCmd('ВИТОК')">ВИТОК</button>
+    <button onclick="runCmd('АВТО')">АВТО</button>
+    <button onclick="runCmd('СТОП')">СТОП</button>
     <button onclick="runCmd('СРЕЗ+')">СРЕЗ Z+</button>
-    <button onclick="runCmd('КОЛЬЦО')">КОЛЬЦО</button>
-    <button onclick="runCmd('ИМПУЛЬС')">ИМПУЛЬС</button>
-    <button onclick="runCmd('СЛОВА')">СЛОВА</button>
+    <button class="gold" onclick="runCmd('ЭТАЛОН')">ЭТАЛОН</button>
+    <button class="gold" onclick="runCmd('ОБУЧИТЬ')">ОБУЧИТЬ</button>
+    <button class="gold" onclick="runCmd('КАРТА')">КАРТА</button>
+    <button onclick="runCmd('АВТОР')">АВТОР</button>
   </div>
   <div id="bar">
     <input id="inp" type="text" placeholder="Команда ЛЕКСИКОН..." onkeydown="if(event.key==='Enter')sendInp()">
