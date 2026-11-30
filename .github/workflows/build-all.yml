@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: '20'
       - run: |
-          node --check app/src/main/assets/stonehenge_ui.js
+          node --check app/src/main/assets/stonehenge.js
           node --check app/src/main/assets/stonehenge_core.js
 
       - name: Сборка пакета для Компьютера (Windows / Linux)
