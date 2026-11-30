@@ -212,7 +212,7 @@ function renderAll() {
   const movStr = curTel.mov > 12200 ? 'БЕГ/ШАГ' : 'Покой';
 
   hud.textContent = `БСД v1.5 ПЗУ#${mem32[СОХРАНЕНИЙ]} | ТАКТ:${mem32[ТАКТ]} | ${mName}\nНОРМА: ${pct}% (${nar} т.) | МЕР: ${mem32[ОБУЧЕНИЙ]} | ЗДОРОВЬЕ: ${mem32[БАЗА_ДАТЧ + 9] / 10}%`;
-  sensBox.textContent = `АКБ:${curTel.bat}% (${curTel.tempC.toFixed(1)}°C, ${curTel.volt}мВ) | ОЗУ своб:${curTel.ramPct}% (${curTel.ramMb}МБ)\nСЕТЬ:${netStr} | ЦП джиттер:${curTel.jitter}мс | ДВИЖ:${movStr} (${(curTel.mov/1000).toFixed(2)}g)`;
+  if (sensBox) sensBox.textContent = `АКБ:${curTel.bat}% (${curTel.tempC.toFixed(1)}°C, ${curTel.volt}мВ) | ОЗУ своб:${curTel.ramPct}% (${curTel.ramMb}МБ)\nСЕТЬ:${netStr} | ЦП джиттер:${curTel.jitter}мс | ДВИЖ:${movStr} (${(curTel.mov/1000).toFixed(2)}g)`;
 
   // Левый экран: 10 адресных стержней телефона (краснеет луч, если на стержне есть отклонение)
   ringCtx.fillStyle = '#030507'; ringCtx.fillRect(0, 0, 220, 220);
