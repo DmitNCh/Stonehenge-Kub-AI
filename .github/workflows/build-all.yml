@@ -22,9 +22,9 @@ jobs:
 
       - name: Сборка пакета для Компьютера (Windows / Linux)
         run: |
-          cp app/src/main/assets/* pc/
-          cp COPYRIGHT README.md pc/
-          cd pc && zip -r ../Stonehenge-Kub-AI-PC.zip .
+          cp app/src/main/assets/* pc_launcher/
+          cp COPYRIGHT README.md pc_launcher/
+          cd pc_launcher && zip -r ../Stonehenge-Kub-AI-PC.zip .
 
       - name: Установка JDK 17 для сборки Android APK
         uses: actions/setup-java@v4
