@@ -1,0 +1,50 @@
+name: Сборка СТОУНХЕНДЖ — КУБ-ИИ (APK + ПК)
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-all:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получение исходного кода
+        uses: actions/checkout@v4
+
+      - name: Настройка JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Установка Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: Сборка Android APK
+        run: |
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk Stonehenge-Kub-AI.apk
+
+      - name: Упаковка автономного пакета для ПК (Windows / Linux)
+        run: |
+          mkdir -p dist_pc/Stonehenge-Kub-AI-PC/www
+          cp -r app/src/main/assets/* dist_pc/Stonehenge-Kub-AI-PC/www/
+          cp pc_launcher/* dist_pc/Stonehenge-Kub-AI-PC/
+          cp COPYRIGHT dist_pc/Stonehenge-Kub-AI-PC/
+          cd dist_pc
+          zip -r ../Stonehenge-Kub-AI-PC.zip Stonehenge-Kub-AI-PC
+
+      - name: Выгрузка готового APK для телефона
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stonehenge-Kub-AI-APK
+          path: Stonehenge-Kub-AI.apk
+
+      - name: Выгрузка готового архива для компьютера
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stonehenge-Kub-AI-PC
+          path: Stonehenge-Kub-AI-PC.zip
