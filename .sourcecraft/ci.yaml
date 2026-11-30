@@ -1,0 +1,33 @@
+on:
+  push:
+    workflows: [stonehenge-build]
+    filter:
+      branches: ["main"]
+
+workflows:
+  stonehenge-build:
+    tasks:
+      - name: build-apk-and-pc
+        cubes:
+          - name: assemble-all
+            image: gradle:8.5-jdk17
+            script:
+              - apt-get update && apt-get install -y zip unzip wget
+              - mkdir -p /opt/android-sdk/cmdline-tools
+              - wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/tools.zip
+              - unzip -q /tmp/tools.zip -d /opt/android-sdk/cmdline-tools
+              - mv /opt/android-sdk/cmdline-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest
+              - export ANDROID_HOME=/opt/android-sdk
+              - yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null || true
+              - /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0"
+              - gradle assembleDebug --no-daemon
+              - cp app/build/outputs/apk/debug/app-debug.apk Stonehenge-Kub-AI.apk
+              - mkdir -p dist_pc/Stonehenge-Kub-AI-PC/www
+              - cp -r app/src/main/assets/* dist_pc/Stonehenge-Kub-AI-PC/www/
+              - cp pc_launcher/* dist_pc/Stonehenge-Kub-AI-PC/
+              - cp COPYRIGHT dist_pc/Stonehenge-Kub-AI-PC/
+              - cd dist_pc && zip -r ../Stonehenge-Kub-AI-PC.zip Stonehenge-Kub-AI-PC
+            artifacts:
+              paths:
+                - Stonehenge-Kub-AI.apk
+                - Stonehenge-Kub-AI-PC.zip
