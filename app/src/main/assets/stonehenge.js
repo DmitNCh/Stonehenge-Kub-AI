@@ -282,7 +282,12 @@ if (loadBSD()) {
   log('БСД v1.5 готова! Нажмите АВТО для снятия живой телеметрии АКБ, температуры, ОЗУ, сети и движения.');
 }
 
-// === БЛОК КРУГЛОСУТОЧНОЙ КООРДИНАЦИИ И ПРИНЯТИЯ РЕШЕНИЙ (v1.6) ===
+
+// === БЛОК КРУГЛОСУТОЧНОЙ КООРДИНАЦИИ И КУБ-СЕТИ (v1.7 © Чиркин Д.Н.) ===
+let kubPeerUrl = localStorage.getItem('kub_peer_url') || '';
+let lastPcSyncId = 0;
+let lastPlanText = 'Штатный режим';
+
 function evaluateCoordination() {
   computeBSD(1);
   renderAll();
@@ -298,39 +303,86 @@ function evaluateCoordination() {
     const batDelta = Number(p[7]) || 0;
     const svcDec = p[8] || 'Штатный режим';
 
-    // Расчёт скорости расхода заряда и прогноза резерва хода
     const drainPerHour = mins >= 5 && batDelta > 0 ? ((batDelta * 60) / mins).toFixed(1) : '0.8';
     const estHours = (curTel.bat / Math.max(0.5, Number(drainPerHour))).toFixed(1);
 
     log(`=== СВОДКА КООРДИНАТОРА (Фон: ${bgOn}) ===`);
-    log(`Накоплено фоновых замеров: ${bgTicks} (за ${mins} мин.) | Наработка Куба: ${mem32[НАРАБОТКА]} т.`);
-    log(`Средний профиль: АКБ ${avgBat}%, Темп ${avgTemp}°C, Своб.ОЗУ ${avgRam}%, Обрывов сети: ${drops}`);
-    log(`Темп разряда: ~${drainPerHour}%/ч | Прогноз автономного резерва: ~${estHours} ч.`);
+    log(`Накоплено замеров: ${bgTicks} (${mins} мин.) | Наработка: ${mem32[НАРАБОТКА]} т.`);
+    log(`Профиль: АКБ ${avgBat}%, Темп ${avgTemp}°C, ОЗУ ${avgRam}%, Обрывов: ${drops}`);
+    log(`Разряд: ~${drainPerHour}%/ч | Резерв хода: ~${estHours} ч.`);
 
-    // Выработка обоснованного координирующего решения по наработанным данным
-    let plan = '';
     if (curTel.tempC > 39.0 || Number(avgTemp) > 38.5) {
-      plan = 'РЕШЕНИЕ 1 (Тепловая разгрузка): Перевести опрос в щадящий шаг 450мс, отложить тяжёлую синхронизацию до остывания ниже 36°C.';
+      lastPlanText = 'РЕШЕНИЕ 1 (Тепловая разгрузка): Щадящий шаг 450мс до остывания ниже 36°C.';
     } else if (curTel.bat < 25) {
-      plan = `РЕШЕНИЕ 2 (Бережливый контур): Заряд ${curTel.bat}% (резерв ~${estHours}ч). Удерживать только фоновый сторож и локальную запись маршрута.`;
+      lastPlanText = `РЕШЕНИЕ 2 (Бережливый контур): Заряд ${curTel.bat}% (~${estHours}ч). Только сторож и запись маршрута.`;
     } else if (curTel.net === 0 || drops > 3) {
-      plan = `РЕШЕНИЕ 3 (Автономное накопление): Обнаружено ${drops} провалов связи. Все пакеты писать в локальный кэш ПЗУ до выхода в зону устойчивого Wi-Fi.`;
+      lastPlanText = `РЕШЕНИЕ 3 (Автономный кэш): Провалов сети ${drops}. Запись пакетов в ПЗУ до Wi-Fi.`;
     } else if (curTel.mov > 12200) {
-      plan = 'РЕШЕНИЕ 4 (Беговой контур активен): Зафиксировано движение! Удерживать плотный контроль датчика шага S7 и стабилизацию фазы.';
+      lastPlanText = 'РЕШЕНИЕ 4 (Беговой контур): Движение активно! Плотный контроль шага S7.';
     } else {
-      plan = `РЕШЕНИЕ 5 (Оптимальное окно): Запас ~${estHours}ч, нагрев в норме (${curTel.tempC.toFixed(1)}°C), связь устойчива. Разрешена полная синхронизация, обучение матриц и длительная работа!`;
+      lastPlanText = `РЕШЕНИЕ 5 (Оптимальное окно): Резерв ~${estHours}ч, нагрев ${curTel.tempC.toFixed(1)}°C. Полная синхронизация с ПК!`;
     }
-    log('>>> ' + plan);
-    log('Статус шторки 24/7: ' + svcDec);
+    log('>>> ' + lastPlanText);
+    log('Шторка 24/7: ' + svcDec);
   } else {
-    log('Режим ПК/Браузера: локальная координация в норме, ресурсы стабильны.');
+    log('Режим ПК: ожидание/приём живой телеметрии от телефона по КУБ-СЕТИ...');
   }
 }
 
-const _prevRunCmd = window.runCmd;
-window.runCmd = (raw) => {
-  const c = raw.trim().toUpperCase();
+async function syncKubNet() {
+  const isPhone = (typeof AndroidBSD !== 'undefined');
+  if (isPhone && kubPeerUrl) {
+    try {
+      const rods = Array.from(mem32.slice(БАЗА_ТЕКУЩ, БАЗА_ТЕКУЩ + 10));
+      const norms = Array.from(mem32.slice(БАЗА_ЭТАЛОН, БАЗА_ЭТАЛОН + 10));
+      const payload = {
+        ts: Date.now(),
+        ticks: mem32[ТАКТЫ],
+        work: mem32[НАРАБОТКА],
+        health: mem32[ЗДОРОВЬЕ],
+        fixes: mem32[МЕРЫ_СЧЕТ],
+        tel: curTel,
+        rods: rods,
+        norms: norms,
+        plan: lastPlanText
+      };
+      await fetch(kubPeerUrl + '/kub_sync', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {}
+  } else if (!isPhone && location.protocol.startsWith('http')) {
+    try {
+      const r = await fetch('/kub_sync');
+      const j = await r.json();
+      if (j.connected && j.data && j.last_sync !== lastPcSyncId) {
+        lastPcSyncId = j.last_sync;
+        const d = j.data;
+        curTel = d.tel || curTel;
+        mem32[ТАКТЫ] = d.ticks || mem32[ТАКТЫ];
+        mem32[НАРАБОТКА] = d.work || mem32[НАРАБОТКА];
+        mem32[ЗДОРОВЬЕ] = d.health || mem32[ЗДОРОВЬЕ];
+        mem32[МЕРЫ_СЧЕТ] = d.fixes || mem32[МЕРЫ_СЧЕТ];
+        if (d.rods) for (let i = 0; i < 10; i++) mem32[БАЗА_ТЕКУЩ + i] = d.rods[i];
+        if (d.norms) for (let i = 0; i < 10; i++) mem32[БАЗА_ЭТАЛОН + i] = d.norms[i];
+        renderAll();
+        if (lastPcSyncId === 1 || lastPcSyncId % 10 === 0) {
+          log(`[КУБ-СЕТЬ ПК] Связь с телефоном АКТИВНА (пакет #${lastPcSyncId}, АКБ ${curTel.bat}%, ${curTel.tempC.toFixed(1)}°C)`);
+          if (d.plan) log(`>>> Смартфон: ${d.plan}`);
+        }
+      }
+    } catch (e) {}
+  }
+}
+
+const _baseRunCmd = runCmd;
+function dispatchKubCmd(raw) {
+  if (!raw) return;
+  const clean = raw.trim();
+  const c = clean.toUpperCase();
   if (!c) return;
+
   if (c === 'РЕШЕНИЕ') {
     log('> РЕШЕНИЕ');
     evaluateCoordination();
@@ -339,19 +391,88 @@ window.runCmd = (raw) => {
     if (typeof AndroidBSD !== 'undefined' && AndroidBSD.toggleService) {
       log(AndroidBSD.toggleService(true));
       evaluateCoordination();
-    } else log('Фоновая служба доступна внутри Android APK.');
+    } else log('Фоновая служба работает на стороне Android APK.');
   } else if (c === 'СТОПФОН') {
     log('> СТОПФОН');
     if (typeof AndroidBSD !== 'undefined' && AndroidBSD.toggleService) {
       log(AndroidBSD.toggleService(false));
     }
+  } else if (c.startsWith('СЕТЬ')) {
+    log('> ' + clean);
+    let addr = clean.slice(4).trim();
+    if (!addr) {
+      addr = prompt('Введите IP:ПОРТ компьютера (например 192.168.1.50:8080):', kubPeerUrl.replace('http://', '')) || '';
+    }
+    if (addr) {
+      if (!addr.startsWith('http')) addr = 'http://' + addr;
+      kubPeerUrl = addr.replace(/\/$/, '');
+      localStorage.setItem('kub_peer_url', kubPeerUrl);
+      log('Узел ПК задан: ' + kubPeerUrl + ' — начинаю синхронизацию КУБ-СЕТЬ!');
+      syncKubNet();
+    } else {
+      log('Текущий узел ПК: ' + (kubPeerUrl || 'не задан. Пример: СЕТЬ 192.168.1.10:8080'));
+    }
   } else {
-    _prevRunCmd(raw);
+    _baseRunCmd(clean);
   }
-};
+}
 
-// Автоматический запуск живого мониторинга при открытии окна Координатора
+window.runCmd = dispatchKubCmd;
+runCmd = dispatchKubCmd;
+
+function bindConsoleControls() {
+  const inp = document.getElementById('cmd') || document.querySelector('input');
+  const allBtns = Array.from(document.querySelectorAll('button'));
+  const sendBtn = document.getElementById('sendBtn') || allBtns.find(b => b.textContent.trim().toUpperCase() === 'ПУСК');
+
+  if (inp) {
+    const newInp = inp.cloneNode(true);
+    inp.parentNode.replaceChild(newInp, inp);
+    newInp.placeholder = 'СЕТЬ 192.168.x.x:8080, РЕШЕНИЕ, ДИАГНОЗ, СТЕРЖНИ...';
+    newInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const v = newInp.value;
+        newInp.value = '';
+        dispatchKubCmd(v);
+      }
+    });
+    if (sendBtn) {
+      const newBtn = sendBtn.cloneNode(true);
+      sendBtn.parentNode.replaceChild(newBtn, sendBtn);
+      newBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const v = newInp.value;
+        newInp.value = '';
+        dispatchKubCmd(v);
+      });
+    }
+  }
+
+  // Перепривязываем верхние кнопки и добавляем кнопку СЕТЬ ПК
+  document.querySelectorAll('button[onclick]').forEach(b => {
+    const oc = b.getAttribute('onclick') || '';
+    const m = oc.match(/runCmd\(['"]([^'"]+)['"]\)/);
+    if (m) {
+      b.removeAttribute('onclick');
+      b.addEventListener('click', () => dispatchKubCmd(m[1]));
+    }
+  });
+
+  const bar = document.querySelector('.btns') || (allBtns[0] && allBtns[0].parentNode);
+  if (bar && !Array.from(bar.querySelectorAll('button')).some(b => b.textContent.includes('СЕТЬ'))) {
+    const netBtn = document.createElement('button');
+    netBtn.textContent = 'СЕТЬ ПК';
+    netBtn.style.borderColor = '#00e5ff';
+    netBtn.style.color = '#00e5ff';
+    netBtn.addEventListener('click', () => dispatchKubCmd('СЕТЬ'));
+    bar.insertBefore(netBtn, bar.firstChild);
+  }
+}
+
 setTimeout(() => {
-  if (!window._auto) window.runCmd('АВТО');
+  bindConsoleControls();
+  if (!window._auto) dispatchKubCmd('АВТО');
   evaluateCoordination();
-}, 400);
+  setInterval(syncKubNet, 2000);
+}, 350);
