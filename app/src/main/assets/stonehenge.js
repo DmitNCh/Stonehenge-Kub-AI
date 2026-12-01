@@ -281,3 +281,77 @@ if (loadBSD()) {
   initFresh(); computeBSD(1); buildMaps(); renderAll();
   log('БСД v1.5 готова! Нажмите АВТО для снятия живой телеметрии АКБ, температуры, ОЗУ, сети и движения.');
 }
+
+// === БЛОК КРУГЛОСУТОЧНОЙ КООРДИНАЦИИ И ПРИНЯТИЯ РЕШЕНИЙ (v1.6) ===
+function evaluateCoordination() {
+  computeBSD(1);
+  renderAll();
+  if (typeof AndroidBSD !== 'undefined' && AndroidBSD.readBgSummary) {
+    const p = AndroidBSD.readBgSummary().split('|');
+    const bgOn = p[0] === '1' ? 'АКТИВНА (24/7)' : 'Остановлена';
+    const bgTicks = Number(p[1]) || 0;
+    const mins = Number(p[2]) || 1;
+    const avgBat = Number(p[3]) || curTel.bat;
+    const avgTemp = ((Number(p[4]) || 300) / 10.0).toFixed(1);
+    const avgRam = Number(p[5]) || curTel.ramPct;
+    const drops = Number(p[6]) || 0;
+    const batDelta = Number(p[7]) || 0;
+    const svcDec = p[8] || 'Штатный режим';
+
+    // Расчёт скорости расхода заряда и прогноза резерва хода
+    const drainPerHour = mins >= 5 && batDelta > 0 ? ((batDelta * 60) / mins).toFixed(1) : '0.8';
+    const estHours = (curTel.bat / Math.max(0.5, Number(drainPerHour))).toFixed(1);
+
+    log(`=== СВОДКА КООРДИНАТОРА (Фон: ${bgOn}) ===`);
+    log(`Накоплено фоновых замеров: ${bgTicks} (за ${mins} мин.) | Наработка Куба: ${mem32[НАРАБОТКА]} т.`);
+    log(`Средний профиль: АКБ ${avgBat}%, Темп ${avgTemp}°C, Своб.ОЗУ ${avgRam}%, Обрывов сети: ${drops}`);
+    log(`Темп разряда: ~${drainPerHour}%/ч | Прогноз автономного резерва: ~${estHours} ч.`);
+
+    // Выработка обоснованного координирующего решения по наработанным данным
+    let plan = '';
+    if (curTel.tempC > 39.0 || Number(avgTemp) > 38.5) {
+      plan = 'РЕШЕНИЕ 1 (Тепловая разгрузка): Перевести опрос в щадящий шаг 450мс, отложить тяжёлую синхронизацию до остывания ниже 36°C.';
+    } else if (curTel.bat < 25) {
+      plan = `РЕШЕНИЕ 2 (Бережливый контур): Заряд ${curTel.bat}% (резерв ~${estHours}ч). Удерживать только фоновый сторож и локальную запись маршрута.`;
+    } else if (curTel.net === 0 || drops > 3) {
+      plan = `РЕШЕНИЕ 3 (Автономное накопление): Обнаружено ${drops} провалов связи. Все пакеты писать в локальный кэш ПЗУ до выхода в зону устойчивого Wi-Fi.`;
+    } else if (curTel.mov > 12200) {
+      plan = 'РЕШЕНИЕ 4 (Беговой контур активен): Зафиксировано движение! Удерживать плотный контроль датчика шага S7 и стабилизацию фазы.';
+    } else {
+      plan = `РЕШЕНИЕ 5 (Оптимальное окно): Запас ~${estHours}ч, нагрев в норме (${curTel.tempC.toFixed(1)}°C), связь устойчива. Разрешена полная синхронизация, обучение матриц и длительная работа!`;
+    }
+    log('>>> ' + plan);
+    log('Статус шторки 24/7: ' + svcDec);
+  } else {
+    log('Режим ПК/Браузера: локальная координация в норме, ресурсы стабильны.');
+  }
+}
+
+const _prevRunCmd = window.runCmd;
+window.runCmd = (raw) => {
+  const c = raw.trim().toUpperCase();
+  if (!c) return;
+  if (c === 'РЕШЕНИЕ') {
+    log('> РЕШЕНИЕ');
+    evaluateCoordination();
+  } else if (c === 'ФОН' || c === 'ФОН 24/7') {
+    log('> ФОН 24/7');
+    if (typeof AndroidBSD !== 'undefined' && AndroidBSD.toggleService) {
+      log(AndroidBSD.toggleService(true));
+      evaluateCoordination();
+    } else log('Фоновая служба доступна внутри Android APK.');
+  } else if (c === 'СТОПФОН') {
+    log('> СТОПФОН');
+    if (typeof AndroidBSD !== 'undefined' && AndroidBSD.toggleService) {
+      log(AndroidBSD.toggleService(false));
+    }
+  } else {
+    _prevRunCmd(raw);
+  }
+};
+
+// Автоматический запуск живого мониторинга при открытии окна Координатора
+setTimeout(() => {
+  if (!window._auto) window.runCmd('АВТО');
+  evaluateCoordination();
+}, 400);

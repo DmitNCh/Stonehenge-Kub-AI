@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>СТОУНХЕНДЖ БСД v1.5 (© Чиркин Д.Н.)</title>
+<title>СТОУНХЕНДЖ КООРДИНАТОР v1.6 (© Чиркин Д.Н.)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: #05080b; color: #00ff9c; font-family: monospace; display: flex; flex-direction: column; height: 100dvh; padding: 6px; }
@@ -15,35 +15,36 @@
   #term { flex: 1; background: #030507; border: 1px solid #172a38; padding: 6px; overflow-y: auto; white-space: pre-wrap; font-size: 11px; line-height: 1.35; }
   #btns { display: flex; gap: 4px; margin: 5px 0; flex-wrap: wrap; }
   button { background: #102433; color: #00ff9c; border: 1px solid #244f6e; padding: 6px 7px; font-family: monospace; font-size: 10.5px; border-radius: 3px; cursor: pointer; }
-  button.gold { color: #ffd166; border-color: #6e5a24; background: #1f1b0d; }
+  button.coord { color: #b4f8c8; border-color: #2e8b57; background: #0c2b1c; font-weight: bold; }
   button.diag { color: #ff9e64; border-color: #7a3e1d; background: #241209; }
+  button.gold { color: #ffd166; border-color: #6e5a24; background: #1f1b0d; }
   button.save { color: #7ad7f0; border-color: #2b6cb0; background: #0d2238; }
   #bar { display: flex; gap: 5px; }
   #inp { flex: 1; background: #0a1117; color: #fff; border: 1px solid #244f6e; padding: 7px; font-family: monospace; font-size: 13px; }
 </style>
 </head>
 <body>
-  <div id="cr">© 2026 Чиркин Дмитрий Николаевич | СТОУНХЕНДЖ БСД ТЕЛЕФОНА</div>
-  <div id="hud">Запуск бортовой системы диагностики...</div>
+  <div id="cr">© 2026 Чиркин Дмитрий Николаевич | СТОУНХЕНДЖ КООРДИНАТОР 24/7</div>
+  <div id="hud">Подключение к фоновой службе 24/7...</div>
   <div id="sens">Опрос аппаратных шин S0..S9...</div>
   <div id="vis">
     <canvas id="ringCanvas" width="220" height="220"></canvas>
     <canvas id="cubeCanvas" width="220" height="220"></canvas>
   </div>
-  <div id="term">Бортовая Система Диагностики (БСД v1.5) | Автор: Чиркин Д.Н.</div>
+  <div id="term">Бортовой Координатор (v1.6) | Автор: Чиркин Д.Н.</div>
   <div id="btns">
-    <button onclick="runCmd('АВТО')">АВТО</button>
-    <button onclick="runCmd('СТОП')">СТОП</button>
+    <button class="coord" onclick="runCmd('РЕШЕНИЕ')">РЕШЕНИЕ</button>
+    <button class="coord" onclick="runCmd('ФОН')">ФОН 24/7</button>
     <button class="diag" onclick="runCmd('ДИАГНОЗ')">ДИАГНОЗ</button>
     <button class="diag" onclick="runCmd('МЕРА')">МЕРА</button>
     <button class="gold" onclick="runCmd('ЭТАЛОН')">ЭТАЛОН</button>
     <button class="gold" onclick="runCmd('КАРТА')">КАРТА</button>
-    <button onclick="runCmd('СТЕРЖНИ')">СТЕРЖНИ</button>
+    <button onclick="runCmd('АВТО')">АВТО</button>
     <button onclick="runCmd('СРЕЗ+')">СРЕЗ Z+</button>
     <button class="save" onclick="runCmd('СОХРАНИТЬ')">ПЗУ</button>
   </div>
   <div id="bar">
-    <input id="inp" type="text" placeholder="ДИАГНОЗ, СТЕРЖНИ, МЕРА, АВТОР..." onkeydown="if(event.key==='Enter')sendInp()">
+    <input id="inp" type="text" placeholder="РЕШЕНИЕ, ФОН, СТЕРЖНИ, СТОПФОН..." onkeydown="if(event.key==='Enter')sendInp()">
     <button onclick="sendInp()">ПУСК</button>
   </div>
   <script src="stonehenge.js"></script>
